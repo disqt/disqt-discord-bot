@@ -86,6 +86,14 @@ public class DisqtModes : BasePlugin
         Server.PrintToChatAll($" {L("prefix")} {message}");
     }
 
+    private void Reply(CCSPlayerController? player, string message)
+    {
+        if (player != null && player.IsValid)
+            player.PrintToChat($" {L("prefix")} {message}");
+        else
+            Server.PrintToConsole($"[DisqtModes] {message}");
+    }
+
     private void BroadcastTip()
     {
         var humans = Utilities.GetPlayers().Count(p => p.IsValid && !p.IsBot);
@@ -115,16 +123,13 @@ public class DisqtModes : BasePlugin
     // ========== HELP ==========
 
     [ConsoleCommand("css_help", "Show available commands")]
-    [CommandHelper(whoCanExecute: CommandUsage.CLIENT_ONLY)]
     public void OnHelpCommand(CCSPlayerController? player, CommandInfo command)
     {
-        if (player == null || !player.IsValid) return;
-
-        player.PrintToChat($" {L("prefix")} {L("help_title")}");
-        player.PrintToChat($" {L("help_modifiers")}");
-        player.PrintToChat($" {L("help_bots")}");
-        player.PrintToChat($" {L("help_workshop")}");
-        player.PrintToChat($" {L("help_modes")}");
+        Reply(player, L("help_title"));
+        Reply(player, L("help_modifiers"));
+        Reply(player, L("help_bots"));
+        Reply(player, L("help_workshop"));
+        Reply(player, L("help_modes"));
     }
 
     // ========== WORKSHOP ==========
@@ -132,11 +137,9 @@ public class DisqtModes : BasePlugin
     private static readonly Regex WorkshopUrlPattern = new(@"steamcommunity\.com/sharedfiles/filedetails/\?id=(\d+)", RegexOptions.Compiled);
 
     [ConsoleCommand("css_workshop", "Load workshop map by URL or ID")]
-    [CommandHelper(minArgs: 1, usage: "<workshop URL or ID>", whoCanExecute: CommandUsage.CLIENT_ONLY)]
+    [CommandHelper(minArgs: 1, usage: "<workshop URL or ID>")]
     public void OnWorkshopCommand(CCSPlayerController? player, CommandInfo command)
     {
-        if (player == null || !player.IsValid) return;
-
         var input = command.GetArg(1);
         var workshopMatch = WorkshopUrlPattern.Match(input);
 
@@ -148,23 +151,35 @@ public class DisqtModes : BasePlugin
         Server.ExecuteCommand($"host_workshop_map {workshopId}");
     }
 
+    // ========== RESET ==========
+
+    [ConsoleCommand("css_reset", "Reset all modifiers to off")]
+    public void OnResetCommand(CCSPlayerController? player, CommandInfo command)
+    {
+        _headshotOnly = false;
+        _pistolOnly = false;
+        _vampireMode = false;
+        _infiniteAmmo = false;
+        Server.ExecuteCommand("mp_damage_headshot_only 0");
+        Server.ExecuteCommand("mp_ct_default_primary \"weapon_m4a1\"");
+        Server.ExecuteCommand("mp_t_default_primary \"weapon_ak47\"");
+        Server.ExecuteCommand("sv_infinite_ammo 0");
+        Broadcast(L("prefix") + " All modifiers reset.");
+    }
+
     // ========== MODIFIERS ==========
 
     [ConsoleCommand("css_headshot", "Toggle headshot-only mode")]
-    [CommandHelper(whoCanExecute: CommandUsage.CLIENT_ONLY)]
     public void OnHeadshotCommand(CCSPlayerController? player, CommandInfo command)
     {
-        if (player == null || !player.IsValid) return;
         _headshotOnly = !_headshotOnly;
         Server.ExecuteCommand($"mp_damage_headshot_only {(_headshotOnly ? 1 : 0)}");
         Broadcast(L(_headshotOnly ? "modifier_headshot_on" : "modifier_headshot_off"));
     }
 
     [ConsoleCommand("css_pistol", "Toggle pistol-only mode")]
-    [CommandHelper(whoCanExecute: CommandUsage.CLIENT_ONLY)]
     public void OnPistolCommand(CCSPlayerController? player, CommandInfo command)
     {
-        if (player == null || !player.IsValid) return;
         _pistolOnly = !_pistolOnly;
 
         if (_pistolOnly)
@@ -183,21 +198,16 @@ public class DisqtModes : BasePlugin
     }
 
     [ConsoleCommand("css_vampire", "Toggle vampire mode (heal on kill)")]
-    [CommandHelper(whoCanExecute: CommandUsage.CLIENT_ONLY)]
     public void OnVampireCommand(CCSPlayerController? player, CommandInfo command)
     {
-        if (player == null || !player.IsValid) return;
         _vampireMode = !_vampireMode;
         Broadcast(L(_vampireMode ? "modifier_vampire_on" : "modifier_vampire_off"));
     }
 
     [ConsoleCommand("css_ammo", "Toggle infinite ammo")]
-    [CommandHelper(whoCanExecute: CommandUsage.CLIENT_ONLY)]
     public void OnAmmoCommand(CCSPlayerController? player, CommandInfo command)
     {
-        if (player == null || !player.IsValid) return;
         _infiniteAmmo = !_infiniteAmmo;
-        // sv_infinite_ammo requires sv_cheats 1 to work
         Server.ExecuteCommand("sv_cheats 1");
         Server.ExecuteCommand($"sv_infinite_ammo {(_infiniteAmmo ? 2 : 0)}");
         Broadcast(L(_infiniteAmmo ? "modifier_ammo_on" : "modifier_ammo_off"));
@@ -206,7 +216,7 @@ public class DisqtModes : BasePlugin
     // ========== BOT COMMANDS ==========
 
     [ConsoleCommand("css_bot", "Bot management: add/kick/difficulty")]
-    [CommandHelper(minArgs: 1, usage: "<add|kick|difficulty> [value] [ct|t]", whoCanExecute: CommandUsage.CLIENT_ONLY)]
+    [CommandHelper(minArgs: 1, usage: "<add|kick|difficulty> [value] [ct|t]")]
     public void OnBotCommand(CCSPlayerController? player, CommandInfo command)
     {
         var action = command.GetArg(1).ToLower();
