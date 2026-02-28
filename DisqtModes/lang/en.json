@@ -1,39 +1,39 @@
 {
   "prefix": "[Disqt]",
 
-  "modifier_headshot_on": "Headshot only: ON",
-  "modifier_headshot_off": "Headshot only: OFF",
-  "modifier_pistol_on": "Pistol only: ON",
-  "modifier_pistol_off": "Pistol only: OFF",
-  "modifier_vampire_on": "Vampire: ON (+25HP per kill)",
-  "modifier_vampire_off": "Vampire: OFF",
-  "modifier_ammo_on": "Infinite ammo: ON",
-  "modifier_ammo_off": "Infinite ammo: OFF",
-  "modifier_random_on": "Random weapons: ON",
-  "modifier_random_off": "Random weapons: OFF",
+  "modifier_headshot_on": "Headshot only: {on}",
+  "modifier_headshot_off": "Headshot only: {off}",
+  "modifier_pistol_on": "Pistol only: {on}",
+  "modifier_pistol_off": "Pistol only: {off}",
+  "modifier_awp_on": "AWP only: {on}",
+  "modifier_awp_off": "AWP only: {off}",
 
-  "vampire_heal": "+25 HP (vampire)",
+  "reset_all": "All modifiers reset.",
 
   "bots_added": "{count} bot(s) added",
   "bots_kicked": "All bots kicked",
-  "bots_difficulty": "Bot difficulty: {level}",
 
-  "tip_headshot": "Tip: !headshot enables headshot-only mode",
-  "tip_pistol": "Tip: !pistol disables primary weapons",
-  "tip_vampire": "Tip: !vampire heals you 25HP on each kill",
-  "tip_ammo": "Tip: !ammo enables unlimited ammo",
-  "tip_bots": "Tip: !bot add 5 adds 5 bots, !bot kick removes them",
-  "tip_help": "Tip: !help to see all commands",
-  "tip_difficulty": "Tip: Bot difficulty 0=easy 1=normal 2=hard 3=expert",
-  "tip_modes": "Tip: Use !mode or !modes for game mode switching",
+  "tip_headshot": "Tip: {cmd_headshot} enables headshot-only mode",
+  "tip_pistol": "Tip: {cmd_pistol} disables primary weapons",
+  "tip_awp": "Tip: {cmd_awp} gives everyone an AWP",
+  "tip_bots": "Tip: {cmd_bot_add} to add bots, {cmd_bot_kick} to remove them",
+  "tip_help": "Tip: {cmd_help} to see all commands",
+  "tip_workshop": "Tip: {cmd_workshop} to load any Steam Workshop map",
+  "tip_modes": "Tip: {cmd_practice} for practice, {cmd_1v1} for 1v1",
 
-  "welcome": "Welcome! Type !help to see available commands.",
+  "welcome": "Welcome! Type {cmd_help} to see available commands.",
 
-  "help_title": "=== Available commands ===",
-  "help_modifiers": "Modifiers: !headshot !pistol !vampire !ammo !random",
-  "help_bots": "Bots: !bot add [n] [ct|t] | !bot kick [ct|t] | !bot difficulty [0-3]",
-  "help_workshop": "Workshop: !workshop <URL or ID>",
-  "help_modes": "Modes: !mode <name> | !modes (list all)",
+  "help_title": "=== Available Commands ===",
+  "help_modes": "Modes: {cmd_1v1} {cmd_practice}",
+  "help_modifiers": "Modifiers: {cmd_headshot} {cmd_pistol} {cmd_awp}",
+  "help_bots": "Bots: {cmd_bot} add [n] [ct|t] | {cmd_bot} kick [ct|t]",
+  "help_workshop": "Workshop: {cmd_workshop} <URL or ID>",
+  "help_other": "Other: {cmd_reset} | {cmd_help}",
 
-  "map_workshop_loading": "Loading Workshop map {id}..."
+  "mode_switching": "Switching to {mode}...",
+  "mode_1v1": "1v1",
+  "mode_practice": "Practice",
+
+  "map_workshop_loading": "Loading Workshop map {id}...",
+  "workshop_invalid": "Invalid workshop ID. Use a numeric ID or Steam Workshop URL."
 }

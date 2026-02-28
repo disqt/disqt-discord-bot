@@ -19,20 +19,19 @@ public class PluginConfig
 public class DisqtModes : BasePlugin
 {
     public override string ModuleName => "Disqt Modes";
-    public override string ModuleVersion => "2.0.0";
+    public override string ModuleVersion => "4.0.0";
     public override string ModuleAuthor => "Disqt";
 
     private PluginConfig _config = new();
     private Dictionary<string, string> _lang = new();
 
-    private bool _headshotOnly = false;
-    private bool _pistolOnly = false;
-    private bool _vampireMode = false;
-    private bool _infiniteAmmo = false;
+    private bool _headshotOnly;
+    private bool _pistolOnly;
+    private bool _awpOnly;
 
     private readonly string[] _tipKeys = {
-        "tip_headshot", "tip_pistol", "tip_vampire", "tip_ammo",
-        "tip_bots", "tip_help", "tip_difficulty", "tip_modes"
+        "tip_headshot", "tip_pistol", "tip_awp",
+        "tip_bots", "tip_help", "tip_workshop", "tip_modes"
     };
     private int _tipIndex = 0;
 
@@ -41,13 +40,11 @@ public class DisqtModes : BasePlugin
         LoadConfig();
         LoadLanguage();
 
-        Console.WriteLine($"[DisqtModes] Loaded with language: {_config.Language}");
+        Console.WriteLine($"[DisqtModes] Loaded v{ModuleVersion} with language: {_config.Language}");
 
-        RegisterEventHandler<EventPlayerDeath>(OnPlayerDeath);
         RegisterEventHandler<EventPlayerSpawn>(OnPlayerSpawn);
         RegisterEventHandler<EventPlayerConnectFull>(OnPlayerConnect);
 
-        // Start tip timer
         AddTimer(_config.TipIntervalMinutes * 60f, BroadcastTip, TimerFlags.REPEAT);
     }
 
@@ -81,15 +78,36 @@ public class DisqtModes : BasePlugin
         return text;
     }
 
+    private string LC(string key, params (string, object)[] replacements)
+    {
+        var text = L(key, replacements);
+        text = text.Replace("{on}", $"{ChatColors.Green}ON{ChatColors.Default}");
+        text = text.Replace("{off}", $"{ChatColors.LightRed}OFF{ChatColors.Default}");
+        text = text.Replace("{cmd_headshot}", $"{ChatColors.Gold}!headshot{ChatColors.Default}");
+        text = text.Replace("{cmd_pistol}", $"{ChatColors.Gold}!pistol{ChatColors.Default}");
+        text = text.Replace("{cmd_awp}", $"{ChatColors.Gold}!awp{ChatColors.Default}");
+        text = text.Replace("{cmd_help}", $"{ChatColors.Gold}!help{ChatColors.Default}");
+        text = text.Replace("{cmd_reset}", $"{ChatColors.Gold}!reset{ChatColors.Default}");
+        text = text.Replace("{cmd_workshop}", $"{ChatColors.Gold}!workshop{ChatColors.Default}");
+        text = text.Replace("{cmd_bot_add}", $"{ChatColors.Gold}!bot add{ChatColors.Default}");
+        text = text.Replace("{cmd_bot_kick}", $"{ChatColors.Gold}!bot kick{ChatColors.Default}");
+        text = text.Replace("{cmd_bot}", $"{ChatColors.Gold}!bot{ChatColors.Default}");
+        text = text.Replace("{cmd_practice}", $"{ChatColors.Gold}!practice{ChatColors.Default}");
+        text = text.Replace("{cmd_1v1}", $"{ChatColors.Gold}!1v1{ChatColors.Default}");
+        return text;
+    }
+
+    private string ColorPrefix => $" {ChatColors.Green}{L("prefix")}{ChatColors.Default}";
+
     private void Broadcast(string message)
     {
-        Server.PrintToChatAll($" {L("prefix")} {message}");
+        Server.PrintToChatAll($"{ColorPrefix} {message}");
     }
 
     private void Reply(CCSPlayerController? player, string message)
     {
         if (player != null && player.IsValid)
-            player.PrintToChat($" {L("prefix")} {message}");
+            player.PrintToChat($"{ColorPrefix} {message}");
         else
             Server.PrintToConsole($"[DisqtModes] {message}");
     }
@@ -99,7 +117,7 @@ public class DisqtModes : BasePlugin
         var humans = Utilities.GetPlayers().Count(p => p.IsValid && !p.IsBot);
         if (humans == 0) return;
 
-        Broadcast(L(_tipKeys[_tipIndex]));
+        Broadcast(LC(_tipKeys[_tipIndex]));
         _tipIndex = (_tipIndex + 1) % _tipKeys.Length;
     }
 
@@ -114,8 +132,19 @@ public class DisqtModes : BasePlugin
 
         AddTimer(2f, () => {
             if (player.IsValid)
-                player.PrintToChat($" {L("prefix")} {L("welcome")}");
+                player.PrintToChat($"{ColorPrefix} {LC("welcome")}");
         });
+
+        return HookResult.Continue;
+    }
+
+    private HookResult OnPlayerSpawn(EventPlayerSpawn @event, GameEventInfo info)
+    {
+        var player = @event.Userid;
+        if (player == null || !player.IsValid) return HookResult.Continue;
+
+        if (_pistolOnly)
+            AddTimer(0.1f, () => StripPrimaryWeapon(player));
 
         return HookResult.Continue;
     }
@@ -125,11 +154,30 @@ public class DisqtModes : BasePlugin
     [ConsoleCommand("css_help", "Show available commands")]
     public void OnHelpCommand(CCSPlayerController? player, CommandInfo command)
     {
-        Reply(player, L("help_title"));
-        Reply(player, L("help_modifiers"));
-        Reply(player, L("help_bots"));
-        Reply(player, L("help_workshop"));
-        Reply(player, L("help_modes"));
+        Reply(player, LC("help_title"));
+        Reply(player, LC("help_modes"));
+        Reply(player, LC("help_modifiers"));
+        Reply(player, LC("help_bots"));
+        Reply(player, LC("help_workshop"));
+        Reply(player, LC("help_other"));
+    }
+
+    // ========== MODE SWITCHING ==========
+
+    [ConsoleCommand("css_1v1", "Switch to 1v1 mode")]
+    public void OnArenaCommand(CCSPlayerController? player, CommandInfo command)
+    {
+        ResetModifiers();
+        Broadcast(LC("mode_switching", ("mode", L("mode_1v1"))));
+        Server.ExecuteCommand("exec 1v1.cfg");
+    }
+
+    [ConsoleCommand("css_practice", "Switch to practice mode")]
+    public void OnPracticeCommand(CCSPlayerController? player, CommandInfo command)
+    {
+        ResetModifiers();
+        Broadcast(LC("mode_switching", ("mode", L("mode_practice"))));
+        Server.ExecuteCommand("exec practice.cfg");
     }
 
     // ========== WORKSHOP ==========
@@ -145,26 +193,35 @@ public class DisqtModes : BasePlugin
 
         string workshopId = workshopMatch.Success
             ? workshopMatch.Groups[1].Value
-            : input; // Assume raw ID if not URL
+            : input;
 
-        Broadcast(L("map_workshop_loading", ("id", workshopId)));
+        if (!Regex.IsMatch(workshopId, @"^\d+$"))
+        {
+            Reply(player, L("workshop_invalid"));
+            return;
+        }
+
+        Broadcast(LC("map_workshop_loading", ("id", workshopId)));
         Server.ExecuteCommand($"host_workshop_map {workshopId}");
     }
 
     // ========== RESET ==========
 
-    [ConsoleCommand("css_reset", "Reset all modifiers to off")]
-    public void OnResetCommand(CCSPlayerController? player, CommandInfo command)
+    private void ResetModifiers()
     {
         _headshotOnly = false;
         _pistolOnly = false;
-        _vampireMode = false;
-        _infiniteAmmo = false;
+        _awpOnly = false;
         Server.ExecuteCommand("mp_damage_headshot_only 0");
         Server.ExecuteCommand("mp_ct_default_primary \"weapon_m4a1\"");
         Server.ExecuteCommand("mp_t_default_primary \"weapon_ak47\"");
-        Server.ExecuteCommand("sv_infinite_ammo 0");
-        Broadcast(L("prefix") + " All modifiers reset.");
+    }
+
+    [ConsoleCommand("css_reset", "Reset all modifiers to off")]
+    public void OnResetCommand(CCSPlayerController? player, CommandInfo command)
+    {
+        ResetModifiers();
+        Broadcast(LC("reset_all"));
     }
 
     // ========== MODIFIERS ==========
@@ -174,13 +231,18 @@ public class DisqtModes : BasePlugin
     {
         _headshotOnly = !_headshotOnly;
         Server.ExecuteCommand($"mp_damage_headshot_only {(_headshotOnly ? 1 : 0)}");
-        Broadcast(L(_headshotOnly ? "modifier_headshot_on" : "modifier_headshot_off"));
+        Broadcast(LC(_headshotOnly ? "modifier_headshot_on" : "modifier_headshot_off"));
     }
 
     [ConsoleCommand("css_pistol", "Toggle pistol-only mode")]
     public void OnPistolCommand(CCSPlayerController? player, CommandInfo command)
     {
         _pistolOnly = !_pistolOnly;
+        if (_awpOnly && _pistolOnly)
+        {
+            _awpOnly = false;
+            Broadcast(LC("modifier_awp_off"));
+        }
 
         if (_pistolOnly)
         {
@@ -194,29 +256,38 @@ public class DisqtModes : BasePlugin
             Server.ExecuteCommand("mp_ct_default_primary \"weapon_m4a1\"");
             Server.ExecuteCommand("mp_t_default_primary \"weapon_ak47\"");
         }
-        Broadcast(L(_pistolOnly ? "modifier_pistol_on" : "modifier_pistol_off"));
+        Broadcast(LC(_pistolOnly ? "modifier_pistol_on" : "modifier_pistol_off"));
     }
 
-    [ConsoleCommand("css_vampire", "Toggle vampire mode (heal on kill)")]
-    public void OnVampireCommand(CCSPlayerController? player, CommandInfo command)
+    [ConsoleCommand("css_awp", "Toggle AWP-only mode")]
+    public void OnAwpCommand(CCSPlayerController? player, CommandInfo command)
     {
-        _vampireMode = !_vampireMode;
-        Broadcast(L(_vampireMode ? "modifier_vampire_on" : "modifier_vampire_off"));
-    }
+        _awpOnly = !_awpOnly;
+        if (_pistolOnly && _awpOnly)
+        {
+            _pistolOnly = false;
+            Broadcast(LC("modifier_pistol_off"));
+        }
 
-    [ConsoleCommand("css_ammo", "Toggle infinite ammo")]
-    public void OnAmmoCommand(CCSPlayerController? player, CommandInfo command)
-    {
-        _infiniteAmmo = !_infiniteAmmo;
-        Server.ExecuteCommand("sv_cheats 1");
-        Server.ExecuteCommand($"sv_infinite_ammo {(_infiniteAmmo ? 2 : 0)}");
-        Broadcast(L(_infiniteAmmo ? "modifier_ammo_on" : "modifier_ammo_off"));
+        if (_awpOnly)
+        {
+            Server.ExecuteCommand("mp_ct_default_primary \"weapon_awp\"");
+            Server.ExecuteCommand("mp_t_default_primary \"weapon_awp\"");
+            foreach (var p in Utilities.GetPlayers().Where(p => p.IsValid && p.PawnIsAlive))
+                GiveAwp(p);
+        }
+        else
+        {
+            Server.ExecuteCommand("mp_ct_default_primary \"weapon_m4a1\"");
+            Server.ExecuteCommand("mp_t_default_primary \"weapon_ak47\"");
+        }
+        Broadcast(LC(_awpOnly ? "modifier_awp_on" : "modifier_awp_off"));
     }
 
     // ========== BOT COMMANDS ==========
 
-    [ConsoleCommand("css_bot", "Bot management: add/kick/difficulty")]
-    [CommandHelper(minArgs: 1, usage: "<add|kick|difficulty> [value] [ct|t]")]
+    [ConsoleCommand("css_bot", "Bot management: add/kick")]
+    [CommandHelper(minArgs: 1, usage: "<add|kick> [count] [ct|t]")]
     public void OnBotCommand(CCSPlayerController? player, CommandInfo command)
     {
         var action = command.GetArg(1).ToLower();
@@ -229,21 +300,19 @@ public class DisqtModes : BasePlugin
                 if (command.ArgCount > 2)
                 {
                     var arg2 = command.GetArg(2).ToLower();
-                    // Check if arg2 is a team name
                     if (arg2 == "ct" || arg2 == "t")
                     {
                         team = arg2;
-                        // count stays at 1
                     }
                     else if (int.TryParse(arg2, out int parsedCount))
                     {
                         count = Math.Clamp(parsedCount, 1, 10);
-                        // Check for team in arg3
                         if (command.ArgCount > 3)
                             team = command.GetArg(3).ToLower();
                     }
                 }
 
+                Server.ExecuteCommand("bot_difficulty 5");
                 for (int i = 0; i < count; i++)
                 {
                     if (team == "ct")
@@ -266,68 +335,16 @@ public class DisqtModes : BasePlugin
                     Server.ExecuteCommand("bot_kick");
                 Broadcast(L("bots_kicked"));
                 break;
-
-            case "difficulty":
-                if (command.ArgCount > 2 && int.TryParse(command.GetArg(2), out int level))
-                {
-                    // CS2 bot_difficulty uses 1-5 scale: 1=easy(no shoot), 2=easy, 3=normal, 4=hard, 5=expert
-                    // Map user input 0-3 to CS2 scale 2-5 (skip 1 which makes bots not shoot)
-                    level = Math.Clamp(level, 0, 3);
-                    int cs2Level = level + 2; // 0->2, 1->3, 2->4, 3->5
-
-                    // Count existing bots before kicking
-                    int botCount = Utilities.GetPlayers().Count(p => p.IsValid && p.IsBot);
-                    Server.ExecuteCommand($"bot_difficulty {cs2Level}");
-                    Server.ExecuteCommand("bot_kick");
-                    AddTimer(0.5f, () => {
-                        // Re-add same number of bots
-                        for (int i = 0; i < botCount; i++)
-                            Server.ExecuteCommand(i % 2 == 0 ? "bot_add_ct" : "bot_add_t");
-                    });
-                    Broadcast(L("bots_difficulty", ("level", level)));
-                }
-                break;
         }
     }
 
-    // ========== EVENT HANDLERS ==========
-
-    private HookResult OnPlayerDeath(EventPlayerDeath @event, GameEventInfo info)
-    {
-        if (!_vampireMode) return HookResult.Continue;
-        var attacker = @event.Attacker;
-        if (attacker == null || !attacker.IsValid || !attacker.PawnIsAlive) return HookResult.Continue;
-        if (attacker == @event.Userid) return HookResult.Continue;
-
-        var pawn = attacker.PlayerPawn.Value;
-        if (pawn == null) return HookResult.Continue;
-
-        pawn.Health = Math.Min(pawn.Health + 25, 100);
-        Utilities.SetStateChanged(pawn, "CBaseEntity", "m_iHealth");
-        attacker.PrintToChat($" {L("prefix")} {L("vampire_heal")}");
-        return HookResult.Continue;
-    }
-
-    private HookResult OnPlayerSpawn(EventPlayerSpawn @event, GameEventInfo info)
-    {
-        var player = @event.Userid;
-        if (player == null || !player.IsValid) return HookResult.Continue;
-
-        // Pistol-only logic
-        if (_pistolOnly)
-        {
-            AddTimer(0.1f, () => StripPrimaryWeapon(player));
-        }
-
-        return HookResult.Continue;
-    }
+    // ========== WEAPON HELPERS ==========
 
     private void StripPrimaryWeapon(CCSPlayerController player)
     {
         var pawn = player.PlayerPawn.Value;
         if (pawn?.WeaponServices == null) return;
 
-        // Collect weapons to remove first to avoid modifying collection during iteration
         var toRemove = pawn.WeaponServices.MyWeapons
             .Select(w => w.Value)
             .Where(w => w != null && w.As<CCSWeaponBase>().VData?.GearSlot == gear_slot_t.GEAR_SLOT_RIFLE)
@@ -335,5 +352,15 @@ public class DisqtModes : BasePlugin
 
         foreach (var weapon in toRemove)
             weapon?.Remove();
+    }
+
+    private void GiveAwp(CCSPlayerController player)
+    {
+        var pawn = player.PlayerPawn.Value;
+        if (pawn?.WeaponServices == null) return;
+
+        // Strip existing primary first
+        StripPrimaryWeapon(player);
+        player.GiveNamedItem("weapon_awp");
     }
 }

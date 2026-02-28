@@ -3,7 +3,7 @@
 This repository contains two components:
 
 1. **Discord Bot** (Python) -- Slash-command interface for controlling a CS2 dedicated server via RCON
-2. **DisqtModes** (C# / CounterStrikeSharp) -- In-game plugin providing modifiers, bot management, workshop map loading, and tip rotation
+2. **DisqtModes** (C# / CounterStrikeSharp) -- In-game plugin providing mode switching, modifiers, bot management, workshop map loading, and tip rotation
 
 ## Discord Bot
 
@@ -39,9 +39,8 @@ All commands are under the `/cs` group and require the configured Discord role.
 | `/cs status` | Show server status and connected players |
 | `/cs bot add [count]` | Add 1-10 bots |
 | `/cs bot kick` | Kick all bots |
-| `/cs bot difficulty <level>` | Set bot difficulty (Facile/Normal/Difficile/Expert) |
 
-Mode switching is handled in-game by **GameModeManager** (`!mode` command), not the Discord bot. The bot previously had `/cs gungame`, `/cs competitive`, etc. but these were removed because they used raw `game_type/game_mode` RCON commands that bypassed GameModeManager and didn't load the correct plugins.
+Mode switching is done in-game via DisqtModes commands (`!1v1`, `!practice`).
 
 ### Configuration
 
@@ -81,27 +80,31 @@ Single file plugin: `DisqtModes/DisqtModes.cs`
 
 - Extends `BasePlugin` from CounterStrikeSharp
 - Targets .NET 8.0
-- Registers event handlers for `PlayerDeath`, `PlayerSpawn`, `PlayerConnectFull`
+- Registers event handlers for `PlayerSpawn`, `PlayerConnectFull`
 - Chat commands registered via `[ConsoleCommand]` attributes (players use `!command` in chat)
 
-### Features
+### Features (v4.0.0)
 
-**Modifiers** (toggle on/off):
+**Mode Switching**:
+- `!1v1` -- 1v1 mode (no bomb, fast rounds, rifles, loads K4-DamageInfo)
+- `!practice` -- Practice mode (sv_cheats, infinite ammo, grenade trajectory) -- **default on boot**
+
+**Modifiers** (toggle on/off, reset on mode switch):
 - `!headshot` -- Headshot-only mode (`mp_damage_headshot_only`)
 - `!pistol` -- Pistol-only mode (strips primary weapons on spawn)
-- `!vampire` -- Heal +25 HP on kill
-- `!ammo` -- Infinite ammo (`sv_infinite_ammo 2`)
+- `!awp` -- AWP-only mode (mutually exclusive with `!pistol`)
 
 **Bot Management**:
-- `!bot add [count] [ct|t]` -- Add bots (1-10, optional team)
+- `!bot add [count] [ct|t]` -- Add bots (1-10, optional team, always max difficulty)
 - `!bot kick [ct|t]` -- Kick bots (optional team filter)
-- `!bot difficulty [0-3]` -- Set difficulty (maps user 0-3 to CS2 internal 2-5, kicks and re-adds bots to apply)
 
 **Other**:
-- `!workshop <URL or ID>` -- Load a Steam Workshop map
+- `!workshop <URL or ID>` -- Load a Steam Workshop map (validates digits-only, prevents command injection)
+- `!reset` -- Reset all modifiers
 - `!help` -- Show all available commands
 - Tip rotation: broadcasts gameplay tips at configurable interval
 - Welcome message for connecting players
+- Chat colors: green `[Disqt]` prefix, green/red ON/OFF, gold command names
 
 ### Plugin Configuration
 
