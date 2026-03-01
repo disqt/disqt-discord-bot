@@ -28,12 +28,14 @@
   "help_modifiers": "Modifiers: {cmd_headshot} {cmd_pistol} {cmd_awp}",
   "help_bots": "Bots: {cmd_bot} add [n] [ct|t] | {cmd_bot} kick [ct|t]",
   "help_workshop": "Workshop: {cmd_workshop} <URL or ID>",
-  "help_other": "Other: {cmd_reset} | {cmd_help}",
+  "help_other": "Other: {cmd_reset} | {cmd_restart} | {cmd_strafe} | {cmd_help}",
 
+  "mode_already_active": "{mode} is already active.",
   "mode_switching": "Switching to {mode}...",
   "mode_1v1": "1v1",
   "mode_practice": "Practice",
 
   "map_workshop_loading": "Loading Workshop map {id}...",
+  "map_restarting": "Restarting map...",
   "workshop_invalid": "Invalid workshop ID. Use a numeric ID or Steam Workshop URL."
 }

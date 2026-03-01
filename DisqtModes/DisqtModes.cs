@@ -25,6 +25,8 @@ public class DisqtModes : BasePlugin
     private PluginConfig _config = new();
     private Dictionary<string, string> _lang = new();
 
+    private string _currentMode = "practice"; // default boot mode
+
     private bool _headshotOnly;
     private bool _pistolOnly;
     private bool _awpOnly;
@@ -88,12 +90,14 @@ public class DisqtModes : BasePlugin
         text = text.Replace("{cmd_awp}", $"{ChatColors.Gold}!awp{ChatColors.Default}");
         text = text.Replace("{cmd_help}", $"{ChatColors.Gold}!help{ChatColors.Default}");
         text = text.Replace("{cmd_reset}", $"{ChatColors.Gold}!reset{ChatColors.Default}");
+        text = text.Replace("{cmd_restart}", $"{ChatColors.Gold}!restart{ChatColors.Default}");
         text = text.Replace("{cmd_workshop}", $"{ChatColors.Gold}!workshop{ChatColors.Default}");
         text = text.Replace("{cmd_bot_add}", $"{ChatColors.Gold}!bot add{ChatColors.Default}");
         text = text.Replace("{cmd_bot_kick}", $"{ChatColors.Gold}!bot kick{ChatColors.Default}");
         text = text.Replace("{cmd_bot}", $"{ChatColors.Gold}!bot{ChatColors.Default}");
         text = text.Replace("{cmd_practice}", $"{ChatColors.Gold}!practice{ChatColors.Default}");
         text = text.Replace("{cmd_1v1}", $"{ChatColors.Gold}!1v1{ChatColors.Default}");
+        text = text.Replace("{cmd_strafe}", $"{ChatColors.Gold}!strafe{ChatColors.Default}");
         return text;
     }
 
@@ -167,6 +171,12 @@ public class DisqtModes : BasePlugin
     [ConsoleCommand("css_1v1", "Switch to 1v1 mode")]
     public void OnArenaCommand(CCSPlayerController? player, CommandInfo command)
     {
+        if (_currentMode == "1v1")
+        {
+            Reply(player, LC("mode_already_active", ("mode", L("mode_1v1"))));
+            return;
+        }
+        _currentMode = "1v1";
         ResetModifiers();
         Broadcast(LC("mode_switching", ("mode", L("mode_1v1"))));
         Server.ExecuteCommand("exec 1v1.cfg");
@@ -175,6 +185,12 @@ public class DisqtModes : BasePlugin
     [ConsoleCommand("css_practice", "Switch to practice mode")]
     public void OnPracticeCommand(CCSPlayerController? player, CommandInfo command)
     {
+        if (_currentMode == "practice")
+        {
+            Reply(player, LC("mode_already_active", ("mode", L("mode_practice"))));
+            return;
+        }
+        _currentMode = "practice";
         ResetModifiers();
         Broadcast(LC("mode_switching", ("mode", L("mode_practice"))));
         Server.ExecuteCommand("exec practice.cfg");
@@ -182,7 +198,7 @@ public class DisqtModes : BasePlugin
 
     // ========== WORKSHOP ==========
 
-    private static readonly Regex WorkshopUrlPattern = new(@"steamcommunity\.com/sharedfiles/filedetails/\?id=(\d+)", RegexOptions.Compiled);
+    private static readonly Regex WorkshopUrlPattern = new(@"steamcommunity\.com/sharedfiles/filedetails/.*[?&]id=(\d+)", RegexOptions.Compiled);
 
     [ConsoleCommand("css_workshop", "Load workshop map by URL or ID")]
     [CommandHelper(minArgs: 1, usage: "<workshop URL or ID>")]
@@ -201,6 +217,7 @@ public class DisqtModes : BasePlugin
             return;
         }
 
+        _currentMode = "workshop";
         Broadcast(LC("map_workshop_loading", ("id", workshopId)));
         Server.ExecuteCommand($"host_workshop_map {workshopId}");
     }
@@ -222,6 +239,13 @@ public class DisqtModes : BasePlugin
     {
         ResetModifiers();
         Broadcast(LC("reset_all"));
+    }
+
+    [ConsoleCommand("css_restart", "Restart the current map")]
+    public void OnRestartCommand(CCSPlayerController? player, CommandInfo command)
+    {
+        Broadcast(LC("map_restarting"));
+        Server.ExecuteCommand("mp_restartgame 1");
     }
 
     // ========== MODIFIERS ==========
@@ -255,6 +279,8 @@ public class DisqtModes : BasePlugin
         {
             Server.ExecuteCommand("mp_ct_default_primary \"weapon_m4a1\"");
             Server.ExecuteCommand("mp_t_default_primary \"weapon_ak47\"");
+            foreach (var p in Utilities.GetPlayers().Where(p => p.IsValid && p.PawnIsAlive))
+                SwapPrimary(p, p.TeamNum == (int)CsTeam.CounterTerrorist ? "weapon_m4a1" : "weapon_ak47");
         }
         Broadcast(LC(_pistolOnly ? "modifier_pistol_on" : "modifier_pistol_off"));
     }
@@ -274,12 +300,14 @@ public class DisqtModes : BasePlugin
             Server.ExecuteCommand("mp_ct_default_primary \"weapon_awp\"");
             Server.ExecuteCommand("mp_t_default_primary \"weapon_awp\"");
             foreach (var p in Utilities.GetPlayers().Where(p => p.IsValid && p.PawnIsAlive))
-                GiveAwp(p);
+                SwapPrimary(p, "weapon_awp");
         }
         else
         {
             Server.ExecuteCommand("mp_ct_default_primary \"weapon_m4a1\"");
             Server.ExecuteCommand("mp_t_default_primary \"weapon_ak47\"");
+            foreach (var p in Utilities.GetPlayers().Where(p => p.IsValid && p.PawnIsAlive))
+                SwapPrimary(p, p.TeamNum == (int)CsTeam.CounterTerrorist ? "weapon_m4a1" : "weapon_ak47");
         }
         Broadcast(LC(_awpOnly ? "modifier_awp_on" : "modifier_awp_off"));
     }
@@ -340,6 +368,22 @@ public class DisqtModes : BasePlugin
 
     // ========== WEAPON HELPERS ==========
 
+    private void SwapPrimary(CCSPlayerController player, string weaponName)
+    {
+        var pawn = player.PlayerPawn.Value;
+        if (pawn?.WeaponServices == null) return;
+
+        var toRemove = pawn.WeaponServices.MyWeapons
+            .Select(w => w.Value)
+            .Where(w => w != null && w.As<CCSWeaponBase>().VData?.GearSlot == gear_slot_t.GEAR_SLOT_RIFLE)
+            .ToList();
+
+        foreach (var weapon in toRemove)
+            weapon?.Remove();
+
+        player.GiveNamedItem(weaponName);
+    }
+
     private void StripPrimaryWeapon(CCSPlayerController player)
     {
         var pawn = player.PlayerPawn.Value;
@@ -352,15 +396,5 @@ public class DisqtModes : BasePlugin
 
         foreach (var weapon in toRemove)
             weapon?.Remove();
-    }
-
-    private void GiveAwp(CCSPlayerController player)
-    {
-        var pawn = player.PlayerPawn.Value;
-        if (pawn?.WeaponServices == null) return;
-
-        // Strip existing primary first
-        StripPrimaryWeapon(player);
-        player.GiveNamedItem("weapon_awp");
     }
 }

@@ -85,7 +85,7 @@ class CS2Commands(commands.Cog):
         await interaction.response.defer()
 
         # Check if it's a workshop URL
-        workshop_pattern = r"steamcommunity\.com/sharedfiles/filedetails/\?id=(\d+)"
+        workshop_pattern = r"steamcommunity\.com/sharedfiles/filedetails/.*[?&]id=(\d+)"
         match = re.search(workshop_pattern, map_name)
 
         try:
