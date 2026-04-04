@@ -41,9 +41,11 @@ class CS2Bot(commands.Bot):
         logger.info(f"Loaded language: {lang_code}")
 
     async def setup_hook(self):
-        # Load the CS2 cog
         await self.load_extension("cogs.cs2")
         logger.info("Loaded CS2 commands cog")
+
+        await self.load_extension("cogs.notify")
+        logger.info("Loaded notify cog")
 
         # Sync commands globally
         await self.tree.sync()
